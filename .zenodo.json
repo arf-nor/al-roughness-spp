@@ -1,0 +1,11 @@
+{
+  "title": "al-roughness-spp: code and data for 'Hidden plasmonic absorption dominates roughness losses of aluminium mirrors in the far ultraviolet'",
+  "upload_type": "software",
+  "description": "Python implementation of an energy-consistent second-order small-perturbation theory for scatter and roughness-induced (plasmonic) absorption of rough, anisotropic and quasi-periodic aluminium surfaces; rigorous Rayleigh-Fourier validation solver; all computed data sets and figure scripts of the manuscript submitted to Scientific Reports.",
+  "creators": [
+    {"name": "Ghapanvari, Erfan", "affiliation": "AFFILIATION TO BE ADDED"}
+  ],
+  "license": "MIT",
+  "keywords": ["surface roughness", "aluminium mirrors", "far ultraviolet", "surface plasmon polaritons", "total integrated scatter", "small-perturbation theory"],
+  "access_right": "open"
+}
