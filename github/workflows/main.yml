@@ -1,0 +1,135 @@
+name: repo
+
+# One workflow does everything, so only this file has to be created by hand:
+#   1. unpack  - a .zip uploaded to the repository root (or to upload/) is extracted and committed
+#   2. test    - regression tests on every push and pull request
+#   3. release - pushing a tag v* (or "Create release" in the web UI) publishes a GitHub
+#                release with a source archive; Zenodo then mints a DOI automatically
+#   4. figures - manual run (Actions tab > repo > Run workflow) rebuilds the figures,
+#                optionally after recomputing all data sets
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      recompute:
+        description: 'Recompute all data sets before drawing figures (about 1-2 h)'
+        type: boolean
+        default: false
+      commit:
+        description: 'Commit the regenerated results and figures back to the repository'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.unzip.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract uploaded zip files
+        id: unzip
+        shell: bash
+        run: |
+          shopt -s nullglob
+          zips=(upload/*.zip *.zip)
+          if [ ${#zips[@]} -eq 0 ]; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          for z in "${zips[@]}"; do
+            tmp=$(mktemp -d)
+            unzip -q -o "$z" -d "$tmp"
+            # if the archive has a single top-level folder, use its contents
+            entries=("$tmp"/*)
+            src="$tmp"
+            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then src="${entries[0]}"; fi
+            # workflow files cannot be changed by GITHUB_TOKEN: never copy them
+            rm -rf "$src/.github" "$src/upload"
+            find "$src" -name '__pycache__' -type d -prune -exec rm -rf {} +
+            find "$src" -name '.pytest_cache' -type d -prune -exec rm -rf {} +
+            cp -a "$src"/. .
+            git rm -q --cached "$z" 2>/dev/null || true
+            rm -f "$z"
+          done
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Commit extracted files
+        if: steps.unzip.outputs.changed == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack uploaded archive" || echo "nothing to commit"
+          git push
+
+  test:
+    needs: [unpack]
+    if: always() && (needs.unpack.result == 'success' || needs.unpack.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests
+
+  release:
+    needs: [test]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build source archive
+        run: |
+          name="al-roughness-spp-${GITHUB_REF_NAME}"
+          git archive --format=zip --prefix="${name}/" -o "${name}.zip" HEAD
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: al-roughness-spp-*.zip
+          generate_release_notes: true
+
+  figures:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Recompute data sets
+        if: inputs.recompute
+        run: |
+          python scripts/run_valid.py
+          python scripts/run_all.py spectra table azimuth ripple_orient ripple_maps
+          for i in 1 2 3 4 5 6 7 8; do
+            python scripts/run_all.py corrmap | tee corr.log
+            grep -q complete corr.log && break
+          done
+      - name: Draw figures
+        run: python scripts/figs.py fig1 fig2 fig3 fig4 fig5 fig6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: figures-and-results
+          path: |
+            figures/
+            results/
+      - name: Commit results and figures
+        if: inputs.commit
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add figures results
+          git commit -m "Regenerate figures and results" || echo "nothing to commit"
+          git push
