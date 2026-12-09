@@ -3,7 +3,7 @@
 Code and data for the manuscript
 
 > **Hidden plasmonic absorption dominates roughness losses of aluminium mirrors in the far ultraviolet**
-> E. Ghapanvari *et al.*, submitted to *Scientific Reports* (2026).
+> A. Nori *et al.*, submitted to *Scientific Reports* (2026).
 
 The code computes the complete specular-loss budget of a rough metal mirror –
 total integrated scatter (TIS) **and** roughness-induced absorption through surface

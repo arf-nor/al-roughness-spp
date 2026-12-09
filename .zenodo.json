@@ -3,7 +3,7 @@
   "upload_type": "software",
   "description": "Python implementation of an energy-consistent second-order small-perturbation theory for scatter and roughness-induced (plasmonic) absorption of rough, anisotropic and quasi-periodic aluminium surfaces; rigorous Rayleigh-Fourier validation solver; all computed data sets and figure scripts of the manuscript submitted to Scientific Reports.",
   "creators": [
-    {"name": "Ghapanvari, Erfan", "affiliation": "AFFILIATION TO BE ADDED"}
+    {"name": "Nori, Aref", "affiliation": "AFFILIATION TO BE ADDED"}
   ],
   "license": "MIT",
   "keywords": ["surface roughness", "aluminium mirrors", "far ultraviolet", "surface plasmon polaritons", "total integrated scatter", "small-perturbation theory"],
